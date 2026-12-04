@@ -1,7 +1,6 @@
 import type { ProgramSnapshot } from '@/api/admin/load-program-snapshot';
 import type { Program } from '@/api/program/validation/program-schema';
 import type { Session } from '@/api/session/validation/session-schema';
-import type { Site } from '@/api/site/validation/site-schema';
 import type { Specimen } from '@/api/specimen/validation/specimen-schema';
 import {
     handlingStats,
@@ -174,11 +173,10 @@ function addSessionCounts(
     counts: PeriodCounts,
     session: Session,
     specimens: Specimen[],
-    site: Site | undefined,
     country: string,
 ) {
     for (const specimen of specimens) {
-        const checks = checkRecordFields(specimen, session, site, country);
+        const checks = checkRecordFields(specimen, session, country);
         counts.uniqueSpecimens += 1;
         counts.images += specimen.images.length;
         counts.records += 1;
@@ -206,13 +204,11 @@ export function countSessions(
 ): PeriodCounts {
     const counts = emptyCounts();
     const specimens = specimensBySession(snapshot.specimens);
-    const sites = new Map(snapshot.sites.map(site => [site.siteId, site]));
     for (const session of sessions) {
         addSessionCounts(
             counts,
             session,
             specimens.get(session.sessionId) ?? [],
-            sites.get(session.siteId),
             program.country,
         );
     }

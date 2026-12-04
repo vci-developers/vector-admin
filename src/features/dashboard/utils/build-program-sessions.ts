@@ -96,11 +96,10 @@ export function buildProgramSessions(
             missing: {
                 species: specimens.filter(
                     specimen =>
-                        !checkRecordFields(specimen, session, site, country)
-                            .species,
+                        !checkRecordFields(specimen, session, country).species,
                 ).length,
                 captureDate: session.collectionDate === null,
-                geolocation: !hasLocation(session, site, country),
+                geolocation: !hasLocation(session, country),
                 operatorId: session.collectorName.trim() === '',
             },
         };

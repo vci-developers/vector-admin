@@ -127,7 +127,7 @@
         },
         "metadataCompleteness": {
             "title": "Metadata completeness",
-            "description": "Share of specimens whose record has all four: a species, a capture date, a location (its site's district, or else the session's GPS inside the country), and an operator name."
+            "description": "Share of specimens whose record has all four: a species, a capture date, a geolocation (the session's GPS inside the country), and an operator name."
         },
         "dhis2UploadRate": {
             "title": "DHIS2 upload",
@@ -194,7 +194,7 @@
     "Fields": {
         "species": "Species ID",
         "captureDate": "Capture date",
-        "geolocation": "Location",
+        "geolocation": "Geolocation",
         "operatorId": "Operator name"
     },
     "Devices": {

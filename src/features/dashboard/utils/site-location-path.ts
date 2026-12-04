@@ -34,12 +34,3 @@ export function siteLocationPath(site: Site): LocationLevel[] {
 export function isTestSite(site: Site): boolean {
     return siteLocationPath(site)[0]?.name.toLowerCase() === 'other';
 }
-
-/** The Site sits under a real top-level place (a District in Uganda). */
-export function isSiteUnderTopLevel(site: Site | undefined): boolean {
-    return (
-        site !== undefined &&
-        siteLocationPath(site).length > 0 &&
-        !isTestSite(site)
-    );
-}

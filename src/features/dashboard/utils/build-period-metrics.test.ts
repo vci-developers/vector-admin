@@ -237,14 +237,11 @@ describe('buildPeriodMetrics', () => {
         );
     });
 
-    it('fails location for a Session with no District and no GPS', () => {
+    it('fails geolocation for a Session with no GPS, whatever its Site', () => {
         const metrics = buildPeriodMetrics(
             [
                 program(1, {
-                    sessions: [
-                        session(1, { latitude: null }),
-                        session(2, { siteId: 99, latitude: null }),
-                    ],
+                    sessions: [session(1), session(2, { latitude: null })],
                     specimens: [specimen(1, 1), specimen(2, 2)],
                 }),
             ],

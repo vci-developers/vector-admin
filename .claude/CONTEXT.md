@@ -59,8 +59,8 @@ Never Used.
 
 **Program Country**: The Program's `country` from `GET /programs`, the key for
 the static bounding box behind every GPS check (Device and Specimen Location,
-and the location field's fallback). Boxes exist for Uganda, Kenya, Ghana,
-Cameroon, Colombia and the United States of America (contiguous states only).
+and the geolocation field). Boxes exist for Uganda, Kenya, Ghana, Cameroon,
+Colombia and the United States of America (contiguous states only).
 
 **Reporting Period**: The one time filter for the whole page: a span of whole
 Reporting Months chosen from presets (This month, Last month, Last 3 / 6 / 12
@@ -145,12 +145,12 @@ averaged; a Device counts once). With several Programs a Total row follows.
 Columns, in order: Active Devices, Images, Unique Specimens, Images per Active
 Device, Unique Users and Logins (Program rows only: users log in to a Program,
 not a Site), Metadata Completeness, DHIS2 Upload Rate, % species ID, % capture
-date, % location, % operator name, then Time between images as ID events logged
-(blank until recorded), events excluded, median, 25th pct, 75th pct, mean and SD
-in seconds. Copy is values only, no header or name: a button per row, or tick
-rows and Copy selected. A Device that moved between Areas is an Active Device in
-each. _Avoid_: Location Breakdown (the earlier drill-down to every level,
-removed)
+date, % geolocation, % operator name, then Time between images as ID events
+logged (blank until recorded), events excluded, median, 25th pct, 75th pct, mean
+and SD in seconds. Copy is values only, no header or name: a button per row, or
+tick rows and Copy selected. A Device that moved between Areas is an Active
+Device in each. _Avoid_: Location Breakdown (the earlier drill-down to every
+level, removed)
 
 **Image**: One photo of a Specimen (`SpecimenImage`). A Specimen photographed
 three times is three Images. Counted in the Reporting Month of its Session's
@@ -257,13 +257,12 @@ species and fails species identification. (VectorVerify's specimen CSV export
 has one row per Image, so it leaves those out: 2 of Uganda's 2,046 Records in
 September 2026, too few to change a shown percentage.) Its **Required Metadata
 Fields** are species identification (the Specimen's), capture date (Session
-`collectionDate`), **location** (the Session's Site sits under an Area and is
-not the Test Site; failing that, the Session's GPS is inside the Program
-Country) and operator name (Session `collectorName`). Operator name is free text
-with no link to a user, so "present" means only that a name was entered.
-**Metadata Completeness** = share of Records with all four fields present and
-valid; **Field Completeness** = the same share per field. _Avoid_: submission,
-entry
+`collectionDate`), **geolocation** (the Session's GPS is inside the Program
+Country; the Site does not count, since every Site sits under an Area) and
+operator name (Session `collectorName`). Operator name is free text with no link
+to a user, so "present" means only that a name was entered. **Metadata
+Completeness** = share of Records with all four fields present and valid;
+**Field Completeness** = the same share per field. _Avoid_: submission, entry
 
 **DHIS2 Upload Rate**: Records whose Session is `SUBMITTED` (sent to DHIS2) ÷
 all Records, over the period's Counted Sessions in any state, Needs Review
