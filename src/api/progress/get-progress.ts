@@ -5,10 +5,7 @@ import {
     progressSnapshotTag,
 } from '@/api/admin/load-progress-snapshot';
 import { loadPrograms, PROGRAMS_TAG } from '@/api/admin/load-programs';
-import {
-    boundariesForCountry,
-    placesForCountry,
-} from '@/api/coverage/boundaries';
+import { boundariesForCountry } from '@/api/coverage/boundaries';
 import { loadCoverage } from '@/api/coverage/load-coverage';
 import type { Program } from '@/api/program/validation/program-schema';
 import type {
@@ -22,10 +19,11 @@ import {
 } from '@/features/dashboard/utils/build-progress';
 import { buildProgressDevices } from '@/features/dashboard/utils/build-progress-devices';
 import { coverageLabelPoint } from '@/features/dashboard/utils/coverage-label-point';
+import { programsInSetup } from '@/features/dashboard/utils/programs-in-setup';
 import {
-    buildProgressDeviceMetrics,
-    type ProgressDeviceMonth,
-} from '@/features/dashboard/utils/build-progress-device-metrics';
+    buildSpecimenBreakdown,
+    type SpecimenBreakdownRow,
+} from '@/features/dashboard/utils/build-specimen-breakdown';
 import { canSeeProgram, type Viewer } from '@/lib/auth-session/viewer';
 import type { NetworkError } from '@/lib/network/network-error';
 import { ok, type Result } from '@/lib/result/result';
@@ -39,7 +37,7 @@ import {
 type ProgressRange = Pick<GetProgressQuery, 'from' | 'to'>;
 type ProgressSummary = Omit<ProgressDashboard, 'programs'>;
 const SCAN_COUNT_VERSION =
-    'image-count-v1-locations-v3-site-hierarchy-v1-all-types-v1-submitted-v1-session-counts-v1-devices-v5-sheet-counts-v3-as-of-v1-species-months-v1-one-stephensi-v1-places-v1-reporting-months-v1';
+    'image-count-v1-locations-v3-site-hierarchy-v1-all-types-v1-submitted-v1-session-counts-v1-devices-v5-sheet-counts-v3-as-of-v1-species-months-v1-one-stephensi-v1-places-v1-reporting-months-v1-parent-key-v1-setup-v1';
 
 export async function getProgress(
     query: GetProgressQuery,
@@ -64,7 +62,7 @@ export async function getProgressReportData(
     Result<
         {
             progress: ProgressDashboard;
-            internalMetrics: ProgressDeviceMonth[];
+            specimens: SpecimenBreakdownRow[];
         },
         NetworkError
     >
@@ -77,7 +75,7 @@ export async function getProgressReportData(
     );
     return ok({
         progress: { ...summary, programs: scoped.data.visible },
-        internalMetrics: buildProgressDeviceMetrics(loaded, {
+        specimens: buildSpecimenBreakdown(loaded, {
             from: summary.from,
             to: summary.to,
         }),
@@ -153,15 +151,6 @@ async function buildSelectedProgress(
                     { latitude: point.at[0], longitude: point.at[1] },
                 );
         }
-        for (const place of placesForCountry(program.country))
-            anchors.set(
-                progressDistrictKey(
-                    program.country,
-                    place.name,
-                    program.programId,
-                ),
-                { latitude: place.latitude, longitude: place.longitude },
-            );
     }
 
     const aggregate = buildProgress(loaded, range, anchors);
@@ -178,6 +167,7 @@ async function buildSelectedProgress(
     const summary: ProgressSummary = {
         selectedProgramIds: selected.map(program => program.programId),
         failedProgramIds,
+        setupProgramIds: programsInSetup(loaded),
         ...aggregate,
         devices: buildProgressDevices(
             selected.map(program => program.programId),

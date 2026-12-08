@@ -27,8 +27,8 @@ export const progressSessionsPageSchema = z
     .transform(page => ({ items: page.sessions, total: page.total }));
 
 // Counted by the API per Session, so no specimen or image pages are crawled.
-// Each image is one scan; groups carry the current species (the app's
-// prediction, or a reviewer's correction).
+// Each image is one scan; groups carry the current species, sex and abdomen
+// status (the app's prediction, or a reviewer's correction).
 const countSchema = z.number().int().nonnegative();
 
 export const progressSessionCountSchema = z.object({
@@ -36,7 +36,12 @@ export const progressSessionCountSchema = z.object({
     specimenCount: countSchema,
     imageCount: countSchema,
     groups: z.array(
-        z.object({ species: z.string().nullish(), count: countSchema }),
+        z.object({
+            species: z.string().nullish(),
+            sex: z.string().nullish(),
+            abdomenStatus: z.string().nullish(),
+            count: countSchema,
+        }),
     ),
 });
 

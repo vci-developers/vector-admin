@@ -110,6 +110,8 @@ export const progressDistrictSchema = z.object({
     programIds: z.array(z.number()),
     country: z.string(),
     name: z.string(),
+    /** The key of the place above the area (a Kenyan Subcounty's County). */
+    parentKey: z.string().nullable(),
     coverageByProgram: z.array(progressLocationCoverageSchema),
     scansByProgram: z.array(progressProgramScansSchema),
     sentinelSitesByProgram: z.array(progressSentinelSitesSchema),
@@ -148,6 +150,8 @@ export const progressDashboardSchema = z.object({
     programs: z.array(programSchema),
     selectedProgramIds: z.array(z.number()),
     failedProgramIds: z.array(z.number()),
+    /** Selected Programs that have never uploaded a scan: still being set up. */
+    setupProgramIds: z.array(z.number()),
     from: monthKeySchema,
     to: monthKeySchema,
     coverageByProgram: z.array(progressLocationCoverageSchema),

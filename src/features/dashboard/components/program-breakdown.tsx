@@ -3,6 +3,7 @@ import { groupRowsByCountry } from '@/features/dashboard/utils/group-rows-by-cou
 import { cn } from '@/utils/cn';
 import type { ReactNode } from 'react';
 import BreakdownList from './breakdown-list';
+import SetupInProgress from './setup-in-progress';
 import styles from './progress-view.module.css';
 
 const rowStyles = {
@@ -29,6 +30,7 @@ export default function ProgramBreakdown<Row extends { programId: number }>({
     tone,
     figure,
     muted,
+    inSetup,
 }: {
     rows: readonly Row[];
     programs: ReadonlyMap<number, Program>;
@@ -38,7 +40,11 @@ export default function ProgramBreakdown<Row extends { programId: number }>({
     figure: (rows: readonly Row[]) => ReactNode;
     /** Rows shown greyed out, e.g. a Program with no data in the period. */
     muted?: (row: Row) => boolean;
+    /** Programs still being set up: listed last, under their own heading. */
+    inSetup?: (row: Row) => boolean;
 }) {
+    const setupRows = inSetup ? rows.filter(inSetup) : [];
+    const liveRows = inSetup ? rows.filter(row => !inSetup(row)) : rows;
     const allMuted = (group: readonly Row[]) =>
         muted !== undefined && group.every(row => muted(row));
     const classes = rowStyles[tone];
@@ -56,7 +62,7 @@ export default function ProgramBreakdown<Row extends { programId: number }>({
 
     return (
         <BreakdownList label={label}>
-            {groupRowsByCountry(rows, programs).map(
+            {groupRowsByCountry(liveRows, programs).map(
                 ({ country, rows: group }) => {
                     const heading = (
                         <p
@@ -115,6 +121,34 @@ export default function ProgramBreakdown<Row extends { programId: number }>({
                         </li>
                     );
                 },
+            )}
+            {setupRows.length > 0 && (
+                <li className={styles.setupHeading}>In setup</li>
+            )}
+            {groupRowsByCountry(setupRows, programs).map(
+                ({ country, rows: group }) => (
+                    <li
+                        className={cn(classes.row, styles.setupRow)}
+                        key={`setup-${country}`}
+                    >
+                        <div className="min-w-0">
+                            <p
+                                className={classes.country}
+                                title={country ?? undefined}
+                            >
+                                {country ?? 'Reporting program'}
+                            </p>
+                            {group.length === 1 ? (
+                                programName(group[0])
+                            ) : (
+                                <p className={classes.program}>
+                                    {group.length} programs
+                                </p>
+                            )}
+                        </div>
+                        <SetupInProgress />
+                    </li>
+                ),
             )}
         </BreakdownList>
     );

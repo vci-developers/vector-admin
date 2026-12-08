@@ -1265,3 +1265,67 @@
 .speciesRow[data-faded='true']:has(.speciesFocus:hover) {
     opacity: 0.8;
 }
+
+/* Programs still being set up, under their own heading at a tile's end. */
+.setupHeading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+    color: var(--muted-foreground);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* One line above the heading; none between it and its rows. */
+.breakdownList > .setupHeading + li {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.setupRow {
+    opacity: 0.75;
+}
+
+.setupStatus {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    justify-self: end;
+    white-space: nowrap;
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+
+.setupBar {
+    display: block;
+    width: 84px;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--progress-line);
+}
+
+/* Fills from the left, holds full, resets to empty and fills again. Plays under reduced motion
+   too: it is a slow, small bar, and without it the row reads as stalled. */
+.setupBar span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--primary);
+    animation: setup-fill 1.8s ease-in-out infinite;
+}
+
+@keyframes setup-fill {
+    0% {
+        width: 0;
+    }
+    90%,
+    100% {
+        width: 100%;
+    }
+}

@@ -1,29 +1,39 @@
-import type { LoadedCoverage } from '@/api/coverage/load-coverage';
 import type { ProgressDashboard } from '@/api/progress/validation/progress-schema';
-import type { ProgressDeviceMonth } from './build-progress-device-metrics';
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
-import { buildProgress, type ProgressProgramData } from './build-progress';
-import { buildProgressDeviceMetrics } from './build-progress-device-metrics';
 import { buildProgressReport } from './build-progress-report';
+import type { SpecimenBreakdownRow } from './build-specimen-breakdown';
 
 const GENERATED_AT = Date.UTC(2026, 9, 9, 16);
 const progress: ProgressDashboard = {
-    devices: [],
+    devices: [
+        {
+            programId: 7,
+            active: 6,
+            target: 12,
+            targetMonth: '2027-02',
+            monthly: [],
+        },
+    ],
     programs: [
         { programId: 7, name: 'Uganda reporting', country: 'Uganda' },
         { programId: 9, name: 'Excluded program', country: 'Ghana' },
     ],
     selectedProgramIds: [7],
     failedProgramIds: [],
+    setupProgramIds: [],
     from: '2026-08',
     to: '2026-09',
     reportingLocations: 3,
     coverageByProgram: [{ programId: 7, unit: 'household', count: 3 }],
     uniqueScans: 8,
-    uniqueSpecimens: 0,
-    species: [],
-    sentinelSitesByProgram: [],
+    uniqueSpecimens: 5,
+    species: [
+        { name: 'Anopheles gambiae', specimens: 3 },
+        { name: 'Non-mosquito', specimens: 1 },
+        { name: null, specimens: 1 },
+    ],
+    sentinelSitesByProgram: [{ programId: 7, count: 2 }],
     stephensi: [],
     scansByProgram: [{ programId: 7, scans: 8, specimens: 0 }],
     monthly: [
@@ -37,17 +47,18 @@ const progress: ProgressDashboard = {
             key: 'uganda:gulu',
             programId: 7,
             programIds: [7],
+            parentKey: null,
             country: 'Uganda',
             name: 'Gulu',
             reportingLocations: 2,
             coverageByProgram: [{ programId: 7, unit: 'household', count: 2 }],
             uniqueScans: 8,
-            uniqueSpecimens: 0,
+            uniqueSpecimens: 5,
             species: [],
             speciesMonthly: [],
-            reportingMonths: [],
+            reportingMonths: ['2026-08', '2026-09'],
             asOf: [],
-            sentinelSitesByProgram: [],
+            sentinelSitesByProgram: [{ programId: 7, count: 2 }],
             scansByProgram: [{ programId: 7, scans: 8, specimens: 0 }],
             monthly: [
                 { month: '2026-08', uniqueScans: 5 },
@@ -60,6 +71,7 @@ const progress: ProgressDashboard = {
             key: 'uganda:lira',
             programId: 7,
             programIds: [7],
+            parentKey: null,
             country: 'Uganda',
             name: 'Lira',
             reportingLocations: 1,
@@ -82,486 +94,142 @@ const progress: ProgressDashboard = {
     ],
 };
 
-const planning: LoadedCoverage = {
-    source: 'saved',
-    savedAt: GENERATED_AT - 86_400_000,
-    liveProblem: 'Live planning workbook unavailable',
-    figures: {
-        units: [
-            {
-                programId: 7,
-                unit: 'Gulu',
-                status: 'Active',
-                boundary: null,
-                region: null,
-            },
-            {
-                programId: 7,
-                unit: 'Future district',
-                status: 'Targeted',
-                boundary: null,
-                region: null,
-            },
-            {
-                programId: 9,
-                unit: 'Private district',
-                status: 'Active',
-                boundary: null,
-                region: null,
-            },
-        ],
-        expectedUsers: [
-            { programId: 7, month: '2026-09', expected: 6 },
-            { programId: 9, month: '2026-09', expected: 999 },
-        ],
-        programPotential: [
-            { programId: 7, programPotential: 12 },
-            { programId: 9, programPotential: 999 },
-        ],
-        projectedDevices: [
-            { programId: 7, month: '2026-09', projected: 3 },
-            { programId: 9, month: '2026-09', projected: 999 },
-        ],
+const specimens: SpecimenBreakdownRow[] = [
+    {
+        country: 'Uganda',
+        species: 'Anopheles gambiae',
+        specimens: 3,
+        sex: { female: 2, male: 1, unknown: 0 },
+        abdomen: { unfed: 1, fullyFed: 0, gravid: 1, unknown: 0 },
     },
-};
+    {
+        country: 'Uganda',
+        species: 'Non-mosquito',
+        specimens: 1,
+        sex: null,
+        abdomen: null,
+    },
+    {
+        country: 'Uganda',
+        species: null,
+        specimens: 1,
+        sex: null,
+        abdomen: null,
+    },
+    {
+        country: 'Ghana',
+        species: 'Culex',
+        specimens: 99,
+        sex: { female: 99, male: 0, unknown: 0 },
+        abdomen: { unfed: 99, fullyFed: 0, gravid: 0, unknown: 0 },
+    },
+];
 
-function rows(sheet: ExcelJS.Worksheet) {
-    const values: ExcelJS.CellValue[][] = [];
+/** The rows under the first header row starting with `header`, to a blank. */
+function rowsUnder(sheet: ExcelJS.Worksheet, header: string) {
+    let start = 0;
     sheet.eachRow(row => {
-        values.push(
-            Array.isArray(row.values)
-                ? Array.from(row.values.slice(1), value => value ?? null)
-                : [],
-        );
+        if (!start && row.getCell(1).value === header) start = row.number + 1;
     });
+    const values: ExcelJS.CellValue[][] = [];
+    for (let index = start; start > 0 && index <= sheet.rowCount; index++) {
+        const row = sheet.getRow(index);
+        if (!row.hasValues) break;
+        values.push(
+            Array.from(
+                (row.values as ExcelJS.CellValue[]).slice(1),
+                value => value ?? null,
+            ),
+        );
+    }
     return values;
 }
 
-describe('buildProgressReport', () => {
-    it('preserves two images on one specimen as two scans throughout the exported workbook', async () => {
-        const collectedAt = Date.UTC(2026, 7, 15);
-        const data: ProgressProgramData = {
-            program: progress.programs[0],
-            snapshot: {
-                programId: 7,
-                sessions: [
-                    {
-                        sessionId: 1,
-                        siteId: 1,
-                        deviceId: 20,
-                        type: 'SURVEILLANCE',
-                        collectionDate: collectedAt,
-                        submittedAt: collectedAt + 60_000,
-                        latitude: null,
-                        longitude: null,
-                    },
-                ],
-                specimenCounts: [
-                    {
-                        sessionId: 1,
-                        specimenCount: 1,
-                        imageCount: 2,
-                        groups: [],
-                    },
-                ],
-                sites: [
-                    {
-                        siteId: 1,
-                        name: null,
-                        district: 'Gulu',
-                        locationHierarchy: {},
-                    },
-                ],
-                collectionCycles: [],
-                fetchedAt: GENERATED_AT,
-            },
-        };
-        const period = { from: '2026-08', to: '2026-09' };
-        const dashboard: ProgressDashboard = {
-            devices: [],
-            ...buildProgress([data], period),
-            programs: [data.program],
-            selectedProgramIds: [7],
-            failedProgramIds: [],
-        };
-        const metrics = buildProgressDeviceMetrics([data], period);
-        const source = buildProgressReport(
-            dashboard,
-            null,
-            GENERATED_AT,
-            metrics,
-        );
-        const workbook = new ExcelJS.Workbook();
-        await workbook.xlsx.load(await source.xlsx.writeBuffer());
-        const actuals = rows(workbook.getWorksheet('Monthly actuals')!);
-
-        expect(actuals).toContainEqual(['Scans', 2]);
-        expect(actuals).toContainEqual(['Active reporting locations', 1]);
-        expect(actuals).toContainEqual(['2026-08', 2]);
-        expect(actuals).toContainEqual(['2026-09', 0]);
-        expect(actuals).toContainEqual([
-            'Scan definition',
-            expect.stringMatching(/one image is one scan/i),
-        ]);
-        expect(actuals).toContainEqual([
-            'Uganda',
-            'Uganda reporting',
-            'Gulu',
-            2,
-            '1 collection site',
-            new Date(collectedAt + 60_000).toISOString(),
-        ]);
-        expect(actuals).toContainEqual([
-            '2026-08',
-            'Uganda',
-            'Uganda reporting',
-            'Gulu',
-            2,
-        ]);
-        expect(rows(workbook.getWorksheet('Internal metrics')!)).toContainEqual(
-            ['2026-08', 'Uganda', 'Uganda reporting', 2, 1, 2, 'Complete'],
-        );
-    });
-
-    it('exports real monthly observations and zero-catch activity separately from targets', async () => {
-        const source = buildProgressReport(progress, planning, GENERATED_AT);
-        const workbook = new ExcelJS.Workbook();
-        await workbook.xlsx.load(await source.xlsx.writeBuffer());
-
-        expect(workbook.worksheets.map(sheet => sheet.name)).toEqual([
-            'Monthly actuals',
-            'Targets',
-            'Internal metrics',
-        ]);
-        const actuals = rows(workbook.getWorksheet('Monthly actuals')!);
-        expect(actuals).toContainEqual(['2026-08', 5]);
-        expect(actuals).toContainEqual(['2026-09', 3]);
-        expect(actuals).toContainEqual([
-            'Uganda',
-            'Uganda reporting',
-            'Lira',
-            0,
-            '1 household',
-            'Not available',
-        ]);
-        expect(actuals).toContainEqual([
-            '2026-09',
-            'Uganda',
-            'Uganda reporting',
-            'Gulu',
-            3,
-        ]);
-        expect(JSON.stringify(actuals)).not.toContain('Future district');
-
-        const targets = rows(workbook.getWorksheet('Targets')!);
-        expect(targets).toContainEqual([
-            'Planning source',
-            'Saved coverage workbook snapshot',
-        ]);
-        expect(targets).toContainEqual([
-            'Planning snapshot saved (UTC)',
-            new Date(planning.savedAt!).toISOString(),
-        ]);
-        expect(targets).toContainEqual([
-            'Uganda',
-            'Uganda reporting',
-            'Projected devices',
-            null,
-            '2026-09',
-            3,
-            'devices',
-        ]);
-        expect(JSON.stringify(targets)).toContain('Future district');
-    });
-
-    it('includes planning rows only for selected accessible programs across every planning sheet', () => {
-        const workbook = buildProgressReport(progress, planning, GENERATED_AT);
-        const targets = rows(workbook.getWorksheet('Targets')!);
-        expect(JSON.stringify(targets)).not.toContain('Private district');
-        expect(JSON.stringify(targets)).not.toContain('Excluded program');
-        expect(JSON.stringify(targets)).not.toContain('999');
-    });
-
-    it('labels unavailable plans without manufacturing targets or changing actuals', () => {
-        const workbook = buildProgressReport(progress, null, GENERATED_AT);
-        expect(rows(workbook.getWorksheet('Targets')!)).toContainEqual([
-            'Planning source',
-            'Planning workbook unavailable',
-        ]);
-        expect(rows(workbook.getWorksheet('Monthly actuals')!)).toContainEqual([
-            'Scans',
-            8,
-        ]);
-        expect(rows(workbook.getWorksheet('Targets')!)).not.toContainEqual([
-            'Uganda',
-            'Uganda reporting',
-            'Projected devices',
-            null,
-            '2026-09',
-            0,
-            'devices',
-        ]);
-    });
-
-    it('attributes merged geographical district actuals to all contributing programs', () => {
-        const combined: ProgressDashboard = {
-            ...progress,
-            programs: [
-                ...progress.programs,
-                {
-                    programId: 8,
-                    name: 'Second Uganda program',
-                    country: 'Uganda',
-                },
-            ],
-            selectedProgramIds: [7, 8],
-            scansByProgram: [
-                { programId: 7, scans: 5, specimens: 0 },
-                { programId: 8, scans: 3, specimens: 0 },
-            ],
-            coverageByProgram: [
-                { programId: 7, unit: 'household', count: 2 },
-                { programId: 8, unit: 'household', count: 1 },
-            ],
-            districts: progress.districts.map(district =>
-                district.name === 'Gulu'
-                    ? {
-                          ...district,
-                          programIds: [7, 8],
-                          scansByProgram: [
-                              { programId: 7, scans: 5, specimens: 0 },
-                              { programId: 8, scans: 3, specimens: 0 },
-                          ],
-                          coverageByProgram: [
-                              { programId: 7, unit: 'household', count: 1 },
-                              { programId: 8, unit: 'household', count: 1 },
-                          ],
-                      }
-                    : district,
-            ),
-        };
-        const actuals = rows(
-            buildProgressReport(combined, null, GENERATED_AT).getWorksheet(
-                'Monthly actuals',
-            )!,
-        );
-
-        expect(actuals).toContainEqual([
-            'Uganda',
-            'Uganda reporting; Second Uganda program',
-            'Gulu',
-            8,
-            '2 households',
-            new Date(progress.districts[0].latestReceivedAt!).toISOString(),
-        ]);
-        expect(actuals).toContainEqual([
-            '2026-09',
-            'Uganda',
-            'Uganda reporting; Second Uganda program',
-            'Gulu',
-            3,
-        ]);
-    });
-
-    it('exports mixed reporting units separately while preserving image scan totals', async () => {
-        const mixed: ProgressDashboard = {
-            ...progress,
-            programs: [
-                progress.programs[0],
-                { programId: 2, name: 'Data Collection', country: 'Colombia' },
-            ],
-            selectedProgramIds: [7, 2],
-            reportingLocations: null,
-            coverageByProgram: [
-                { programId: 7, unit: 'household', count: 3 },
-                { programId: 2, unit: 'municipality', count: 2 },
-            ],
-            uniqueScans: 12,
-            uniqueSpecimens: 0,
-            species: [],
-            sentinelSitesByProgram: [],
-            scansByProgram: [
-                { programId: 7, scans: 8, specimens: 0 },
-                { programId: 2, scans: 4, specimens: 0 },
-            ],
-            monthly: [
-                { month: '2026-08', uniqueScans: 7 },
-                { month: '2026-09', uniqueScans: 5 },
-            ],
-            districts: [
-                ...progress.districts,
-                {
-                    key: 'colombia:antioquia',
-                    programId: 2,
-                    programIds: [2],
-                    country: 'Colombia',
-                    name: 'Antioquia',
-                    reportingLocations: 2,
-                    coverageByProgram: [
-                        { programId: 2, unit: 'municipality', count: 2 },
-                    ],
-                    uniqueScans: 4,
-                    uniqueSpecimens: 0,
-                    species: [],
-                    speciesMonthly: [],
-                    reportingMonths: [],
-                    asOf: [],
-                    sentinelSitesByProgram: [],
-                    scansByProgram: [{ programId: 2, scans: 4, specimens: 0 }],
-                    monthly: [
-                        { month: '2026-08', uniqueScans: 2 },
-                        { month: '2026-09', uniqueScans: 2 },
-                    ],
-                    position: null,
-                    latestReceivedAt: null,
-                },
-            ],
-        };
-        const source = buildProgressReport(mixed, null, GENERATED_AT);
-        const workbook = new ExcelJS.Workbook();
-        await workbook.xlsx.load(await source.xlsx.writeBuffer());
-        const actuals = rows(workbook.getWorksheet('Monthly actuals')!);
-
-        expect(actuals).toContainEqual(['Scans', 12]);
-        expect(actuals).toContainEqual([
-            'Active reporting coverage',
-            '3 households · 2 municipalities',
-        ]);
-        expect(actuals).toContainEqual(['Active reporting locations', 5]);
-        expect(actuals).not.toContainEqual(['Active reporting coverage', 5]);
-        expect(actuals).toContainEqual([
-            'Uganda',
-            'Uganda reporting',
-            8,
-            3,
-            'households',
-        ]);
-        expect(actuals).toContainEqual([
-            'Colombia',
-            'Data Collection',
-            4,
-            2,
-            'municipalities',
-        ]);
-        expect(actuals).toContainEqual([
-            'Colombia',
-            'Data Collection',
-            'Antioquia',
-            4,
-            '2 municipalities',
-            'Not available',
-        ]);
-    });
-
-    it('exports unavailable coverage without turning it into zero or hiding available scans', () => {
-        const incomplete: ProgressDashboard = {
-            ...progress,
-            reportingLocations: null,
-            coverageByProgram: [
-                { programId: 7, unit: 'household', count: null },
-            ],
-            districts: progress.districts.map(district => ({
-                ...district,
-                reportingLocations: null,
-                coverageByProgram: [
-                    { programId: 7, unit: 'household', count: null },
-                ],
-            })),
-        };
-        const actuals = rows(
-            buildProgressReport(incomplete, null, GENERATED_AT).getWorksheet(
-                'Monthly actuals',
-            )!,
-        );
-
-        expect(actuals).toContainEqual(['Scans', 8]);
-        expect(actuals).toContainEqual([
-            'Active reporting coverage',
-            'Households unavailable',
-        ]);
-        expect(actuals).toContainEqual([
-            'Active reporting locations',
-            'Unavailable',
-        ]);
-        expect(actuals).toContainEqual([
-            'Uganda',
-            'Uganda reporting',
-            8,
-            'Unavailable',
-            'households',
-        ]);
-        expect(actuals).toContainEqual([
-            'Uganda',
-            'Uganda reporting',
-            'Gulu',
-            8,
-            'Households unavailable',
-            new Date(progress.districts[0].latestReceivedAt!).toISOString(),
-        ]);
-    });
-
-    it('keeps per-device figures on the internal sheet with blank ratios for incomplete identities', () => {
-        const internalMetrics: ProgressDeviceMonth[] = [
-            {
-                programId: 7,
-                programName: 'Uganda reporting',
-                country: 'Uganda',
-                month: '2026-08',
-                reportingDevices: 2,
-                uniqueScans: 5,
-                scansPerReportingDevice: 2.5,
-                incomplete: false,
-            },
-            {
-                programId: 7,
-                programName: 'Uganda reporting',
-                country: 'Uganda',
-                month: '2026-09',
-                reportingDevices: 1,
-                uniqueScans: 3,
-                scansPerReportingDevice: null,
-                incomplete: true,
-            },
-            {
-                programId: 9,
-                programName: 'Excluded program',
-                country: 'Ghana',
-                month: '2026-09',
-                reportingDevices: 9,
-                uniqueScans: 999,
-                scansPerReportingDevice: 111,
-                incomplete: false,
-            },
-        ];
-        const workbook = buildProgressReport(
+async function written() {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+        await buildProgressReport(
             progress,
-            null,
+            specimens,
             GENERATED_AT,
-            internalMetrics,
-        );
-        const internal = rows(workbook.getWorksheet('Internal metrics')!);
+        ).xlsx.writeBuffer(),
+    );
+    return workbook;
+}
 
-        expect(internal).toContainEqual([
-            '2026-08',
-            'Uganda',
-            'Uganda reporting',
-            5,
-            2,
-            2.5,
-            'Complete',
+describe('buildProgressReport', () => {
+    it('has the four stakeholder sheets and no plans or internal metrics', async () => {
+        const workbook = await written();
+        expect(workbook.worksheets.map(sheet => sheet.name)).toEqual([
+            'Summary',
+            'Monthly scans',
+            'Areas',
+            'Species',
         ]);
-        expect(internal).toContainEqual([
-            '2026-09',
-            'Uganda',
-            'Uganda reporting',
-            3,
-            1,
-            null,
-            'Incomplete device identity',
-        ]);
-        expect(JSON.stringify(internal)).not.toContain('Excluded program');
         expect(
-            JSON.stringify(rows(workbook.getWorksheet('Monthly actuals')!)),
-        ).not.toContain('reporting device');
+            workbook.getWorksheet('Summary')!.getRow(2).getCell(1).value,
+        ).toBe('Aug 2026 – Sept 2026 · data as of 9 Oct 2026');
+    });
+
+    it('sums each selected country on the Summary, leaving out unselected programs', async () => {
+        const summary = (await written()).getWorksheet('Summary')!;
+        expect(rowsUnder(summary, 'Country')).toEqual([
+            ['Uganda', 8, 0, 2, 2, 6],
+            ['Total', 8, 0, 2, 2, 6],
+        ]);
+        expect(rowsUnder(summary, 'Species')).toEqual([
+            ['Anopheles gambiae', 3],
+            ['Non-mosquito', 1],
+            ['Calibration specimens', 1],
+            ['Total', 5],
+        ]);
+    });
+
+    it('lays scans out by month and country with totals', async () => {
+        const monthly = (await written()).getWorksheet('Monthly scans')!;
+        expect(rowsUnder(monthly, 'Month')).toEqual([
+            ['Aug 2026', 5, 5],
+            ['Sept 2026', 3, 3],
+            ['Total', 8, 8],
+        ]);
+    });
+
+    it('gives each area its type, reporting dates and counts, busiest first', async () => {
+        const areas = (await written()).getWorksheet('Areas')!;
+        expect(rowsUnder(areas, 'Country')).toEqual([
+            [
+                'Uganda',
+                'Gulu',
+                'District',
+                'Aug 2026',
+                '9 Oct 2026',
+                2,
+                8,
+                5,
+                2,
+            ],
+            ['Uganda', 'Lira', 'District', '–', '–', 0, 0, 0, 0],
+        ]);
+    });
+
+    it('splits species by sex and abdomen, with a dash where they never apply', async () => {
+        const species = (await written()).getWorksheet('Species')!;
+        expect(rowsUnder(species, 'Country')).toEqual([
+            ['Uganda', 'Anopheles gambiae', 3, 2, 1, 0, 1, 0, 1, 0],
+            ['Uganda', 'Non-mosquito', 1, '–', '–', '–', '–', '–', '–', '–'],
+            [
+                'Uganda',
+                'Calibration specimens',
+                1,
+                '–',
+                '–',
+                '–',
+                '–',
+                '–',
+                '–',
+                '–',
+            ],
+            ['Total', null, 5, 2, 1, 0, 1, 0, 1, 0],
+        ]);
     });
 });

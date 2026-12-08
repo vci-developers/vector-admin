@@ -14,6 +14,7 @@ import { HIDDEN_BY_DEFAULT_PROGRAM_IDS } from '@/features/dashboard/utils/defaul
 import {
     countriesStartedBy,
     districtsAsOf,
+    districtsReportingBy,
     scansAsOf,
     speciesAsOf,
     timelineFigures,
@@ -188,18 +189,6 @@ export default function ProgressView() {
     const [clock] = useState(createTimelineClock);
     const toggleStats = () => setStatsExpanded(open => !open);
     const coverage = useGetCoverage(exclude).data;
-    const upcoming = useMemo(
-        () =>
-            coverage?.ok && dashboard
-                ? buildUpcomingAreas(
-                      coverage.data,
-                      new Set(
-                          dashboard.districts.map(district => district.key),
-                      ),
-                  )
-                : [],
-        [coverage, dashboard],
-    );
     const selected = dashboard?.districts.find(
         district => district.key === districtKey,
     );
@@ -297,23 +286,36 @@ export default function ProgressView() {
             )
             .map(row => row.programId),
     );
+    // Never uploaded a scan: listed under "In setup", not as reporting.
+    const inSetup = new Set(dashboard?.setupProgramIds ?? []);
+    const setupPrograms = chosenPrograms.filter(program =>
+        inSetup.has(program.programId),
+    );
     const reportingPrograms = chosenPrograms.filter(
-        program => !notReporting.has(program.programId),
+        program =>
+            !notReporting.has(program.programId) &&
+            !inSetup.has(program.programId),
     );
     const shownCountries = selected
         ? [selected.country]
         : Array.from(
-              new Set(reportingPrograms.map(program => program.country)),
+              new Set(
+                  [...reportingPrograms, ...setupPrograms].map(
+                      program => program.country,
+                  ),
+              ),
           );
     // Picked but silent in the period: listed last, greyed out.
-    const silentPrograms = chosenPrograms.filter(program =>
-        notReporting.has(program.programId),
+    const silentPrograms = chosenPrograms.filter(
+        program =>
+            notReporting.has(program.programId) &&
+            !inSetup.has(program.programId),
     );
     const shownPrograms = selected
         ? reportingPrograms.filter(program =>
               selected.programIds.includes(program.programId),
           )
-        : [...reportingPrograms, ...silentPrograms];
+        : [...reportingPrograms, ...silentPrograms, ...setupPrograms];
     const scope =
         selected?.name ??
         (chosenCountries.length === 1
@@ -354,6 +356,21 @@ export default function ProgressView() {
                 summaryMonth ?? shownMonth,
             ),
         [dashboard, summaryMonth, shownMonth],
+    );
+    // On the timeline a Targeted place stays upcoming until its first upload,
+    // then joins the reporting areas.
+    const upcoming = useMemo(
+        () =>
+            coverage?.ok && dashboard
+                ? buildUpcomingAreas(
+                      coverage.data,
+                      districtsReportingBy(
+                          dashboard.districts,
+                          summaryMonth ?? shownMonth,
+                      ),
+                  )
+                : [],
+        [coverage, dashboard, summaryMonth, shownMonth],
     );
     // On the timeline, countries stay faint until their first upload.
     const startedCountries = useMemo(
@@ -835,6 +852,9 @@ export default function ProgressView() {
                                     muted={program =>
                                         notReporting.has(program.programId)
                                     }
+                                    inSetup={program =>
+                                        inSetup.has(program.programId)
+                                    }
                                     figure={rows =>
                                         rows.every(row =>
                                             notReporting.has(row.programId),
@@ -852,6 +872,11 @@ export default function ProgressView() {
                         <ProgressDevicesTile
                             devices={result.data.devices}
                             selectedProgramIds={selected?.programIds ?? null}
+                            setupProgramIds={
+                                selected
+                                    ? []
+                                    : (dashboard?.setupProgramIds ?? [])
+                            }
                             withTarget={withDeviceTarget}
                             programs={result.data.programs}
                             expanded={statsExpanded}

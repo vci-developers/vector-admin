@@ -1,7 +1,7 @@
 import { loadProgressSnapshot } from '@/api/admin/load-progress-snapshot';
 import { loadPrograms } from '@/api/admin/load-programs';
 import { err, ok } from '@/lib/result/result';
-import * as deviceMetrics from '@/features/dashboard/utils/build-progress-device-metrics';
+import * as specimenBreakdown from '@/features/dashboard/utils/build-specimen-breakdown';
 import { cacheLife, cacheTag } from 'next/cache';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getProgress, getProgressReportData } from './get-progress';
@@ -70,7 +70,7 @@ describe('getProgress', () => {
         expect(cacheTag).toHaveBeenCalledWith(
             'programs',
             'program-progress-7',
-            'progress-summary-image-count-v1-locations-v3-site-hierarchy-v1-all-types-v1-submitted-v1-session-counts-v1-devices-v5-sheet-counts-v3-as-of-v1-species-months-v1-one-stephensi-v1-places-v1-reporting-months-v1',
+            'progress-summary-image-count-v1-locations-v3-site-hierarchy-v1-all-types-v1-submitted-v1-session-counts-v1-devices-v5-sheet-counts-v3-as-of-v1-species-months-v1-one-stephensi-v1-places-v1-reporting-months-v1-parent-key-v1-setup-v1',
         );
         expect(cacheLife).toHaveBeenCalledWith('hours');
         expect(
@@ -191,7 +191,14 @@ describe('getProgress', () => {
                         sessionId: 1,
                         specimenCount: 1,
                         imageCount: 2,
-                        groups: [],
+                        groups: [
+                            {
+                                species: 'Anopheles gambiae',
+                                sex: 'Female',
+                                abdomenStatus: 'Gravid',
+                                count: 1,
+                            },
+                        ],
                     },
                 ],
                 sites: [
@@ -234,26 +241,24 @@ describe('getProgress', () => {
         ).toBe(false);
     });
 
-    it('keeps operating metrics in the export service and out of the dashboard DTO', async () => {
+    it('keeps the specimen breakdown in the export service and out of the dashboard DTO', async () => {
         const report = await getProgressReportData(query, {
             role: 'stakeholder',
             programIds: [7],
         });
-        expect(report.ok && report.data.internalMetrics).toHaveLength(1);
+        expect(report.ok && Array.isArray(report.data.specimens)).toBe(true);
         const progress = await getProgress(query, {
             role: 'stakeholder',
             programIds: [7],
         });
-        expect(progress.ok && progress.data).not.toHaveProperty(
-            'internalMetrics',
-        );
+        expect(progress.ok && progress.data).not.toHaveProperty('specimens');
         expect(progress.ok && progress.data).not.toHaveProperty('deviceId');
     });
 
-    it('does not calculate export-only device metrics for the donor dashboard', async () => {
+    it('does not calculate the export-only specimen breakdown for the donor dashboard', async () => {
         const operatingMetrics = vi.spyOn(
-            deviceMetrics,
-            'buildProgressDeviceMetrics',
+            specimenBreakdown,
+            'buildSpecimenBreakdown',
         );
         const result = await getProgress(query, {
             role: 'stakeholder',
@@ -265,8 +270,8 @@ describe('getProgress', () => {
 
     it('keeps donor and export aggregates equal with identical authorized snapshots', async () => {
         const operatingMetrics = vi.spyOn(
-            deviceMetrics,
-            'buildProgressDeviceMetrics',
+            specimenBreakdown,
+            'buildSpecimenBreakdown',
         );
         vi.mocked(loadProgressSnapshot).mockImplementation(async programId =>
             ok({
@@ -288,7 +293,14 @@ describe('getProgress', () => {
                         sessionId: 1,
                         specimenCount: 1,
                         imageCount: 2,
-                        groups: [],
+                        groups: [
+                            {
+                                species: 'Anopheles gambiae',
+                                sex: 'Female',
+                                abdomenStatus: 'Gravid',
+                                count: 1,
+                            },
+                        ],
                     },
                 ],
                 sites: [
@@ -314,11 +326,15 @@ describe('getProgress', () => {
             { programId: 7, scans: 2, specimens: 1 },
         ]);
         expect(operatingMetrics).toHaveBeenCalledTimes(1);
-        expect(report.ok && report.data.internalMetrics[0]).toMatchObject({
-            reportingDevices: 1,
-            uniqueScans: 2,
-            scansPerReportingDevice: 2,
-        });
+        expect(report.ok && report.data.specimens).toEqual([
+            {
+                country: 'Uganda',
+                species: 'Anopheles gambiae',
+                specimens: 1,
+                sex: { female: 1, male: 0, unknown: 0 },
+                abdomen: { unfed: 0, fullyFed: 0, gravid: 1, unknown: 0 },
+            },
+        ]);
         expect(loadProgressSnapshot).toHaveBeenCalledTimes(2);
         expect(
             vi

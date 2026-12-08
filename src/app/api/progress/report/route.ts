@@ -1,4 +1,3 @@
-import { loadCoverage } from '@/api/coverage/load-coverage';
 import { getProgressReportData } from '@/api/progress/get-progress';
 import { getProgressQuerySchema } from '@/api/progress/validation/progress-schema';
 import { buildProgressReport } from '@/features/dashboard/utils/build-progress-report';
@@ -22,12 +21,9 @@ export async function GET(request: NextRequest) {
     }
 
     const result = await withViewer(async viewer => {
-        const [report, coverage] = await Promise.all([
-            getProgressReportData(query.data, viewer),
-            loadCoverage(true),
-        ]);
+        const report = await getProgressReportData(query.data, viewer);
         if (!report.ok) return report;
-        const { progress, internalMetrics } = report.data;
+        const { progress, specimens } = report.data;
         if (progress.failedProgramIds.length > 0) {
             return err({
                 kind: 'server' as const,
@@ -36,12 +32,7 @@ export async function GET(request: NextRequest) {
                     'Some selected programs failed to load. Try again before exporting.',
             });
         }
-        const workbook = buildProgressReport(
-            progress,
-            coverage.ok ? coverage.data : null,
-            Date.now(),
-            internalMetrics,
-        );
+        const workbook = buildProgressReport(progress, specimens, Date.now());
         return ok({
             file: await workbook.xlsx.writeBuffer(),
             from: progress.from,
