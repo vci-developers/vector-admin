@@ -1,4 +1,5 @@
 import type { ProgressSnapshot } from '@/api/admin/load-progress-snapshot';
+import type { ProgressSessionCount } from '@/api/progress/validation/progress-snapshot-schema';
 import type { Program } from '@/api/program/validation/program-schema';
 import type {
     ProgressDistrict,
@@ -45,6 +46,29 @@ function cleanName(value: string | null | undefined): string | null {
     return name && name.toUpperCase() !== 'N/A' ? name : null;
 }
 
+function hierarchyLevel(site: Site, level: string): string | null {
+    return cleanName(
+        Object.entries(site.locationHierarchy).find(
+            ([key]) => normalize(key).replace(/[^a-z]/g, '') === level,
+        )?.[1],
+    );
+}
+
+const countyOf = (site: Site) => hierarchyLevel(site, 'county');
+
+/**
+ * The County a Kenyan Subcounty area sits in, so a workbook row naming the
+ * County counts it as reporting; null when the area is the County itself.
+ */
+export function progressParentName(site: Site | undefined): string | null {
+    if (!site) return null;
+    const county = countyOf(site);
+    const area = progressDistrictName(site);
+    return county && area && normalize(area) !== normalize(county)
+        ? county
+        : null;
+}
+
 /** Use the program's reporting area without promoting Region-only parent nodes. */
 export function progressDistrictName(
     site: Site | undefined,
@@ -72,11 +96,15 @@ export function progressDistrictName(
                 '',
             ) ?? null
         );
+    // Kenya records County › Subcounty rather than a District: its area is the
+    // Subcounty, or the County where a site records no Subcounty.
+    const county = countyOf(site);
     return (
         (
             cleanName(district) ??
             cleanName(site.district) ??
-            cleanName(healthDistrict)
+            cleanName(healthDistrict) ??
+            (county && (hierarchyLevel(site, 'subcounty') ?? county))
         )?.replace(/\s+(?:health\s+)?district$/i, '') ?? null
     );
 }
@@ -89,6 +117,16 @@ export function progressDistrictKey(
     return district === null
         ? `${normalize(country)}:${programId}:${UNKNOWN_KEY}`
         : `${normalize(country)}:${normalize(district.replace(/\s+district$/i, ''))}`;
+}
+
+function parentKeyOf(
+    site: Site | undefined,
+    program: { country: string; programId: number },
+): string | null {
+    const parent = progressParentName(site);
+    return parent === null
+        ? null
+        : progressDistrictKey(program.country, parent, program.programId);
 }
 
 function isTestSite(site: Site | undefined): boolean {
@@ -133,6 +171,17 @@ type SpeciesCounts = Map<string | null, number>;
 function addSpecies(into: SpeciesCounts, from: SpeciesCounts | undefined) {
     for (const [name, count] of from ?? [])
         into.set(name, (into.get(name) ?? 0) + count);
+}
+
+/**
+ * The species as stakeholders see it: one An. stephensi, suspected or not;
+ * null for a specimen with no species (a calibration one).
+ */
+export function stakeholderSpeciesName(
+    species: string | null | undefined,
+): string | null {
+    const label = species?.trim() || null;
+    return label && isStephensi(label) ? STEPHENSI_LABEL : label;
 }
 
 /** Most specimens first; specimens without a species last. */
@@ -246,6 +295,10 @@ export function prepareProgressData(
         const scansBySession = new Map<number, number>();
         const specimensBySession = new Map<number, number>();
         const speciesBySession = new Map<number, SpeciesCounts>();
+        const groupsBySession = new Map<
+            number,
+            ProgressSessionCount['groups']
+        >();
         const eligibleSessions = new Set(
             sessions
                 .filter(
@@ -262,13 +315,11 @@ export function prepareProgressData(
             // Groups split by sex and abdomen too; only species is reported.
             const species: SpeciesCounts = new Map();
             for (const group of counts.groups) {
-                const label = group.species?.trim() || null;
-                // Stakeholders see one An. stephensi, suspected or not.
-                const name =
-                    label && isStephensi(label) ? STEPHENSI_LABEL : label;
+                const name = stakeholderSpeciesName(group.species);
                 species.set(name, (species.get(name) ?? 0) + group.count);
             }
             speciesBySession.set(counts.sessionId, species);
+            groupsBySession.set(counts.sessionId, counts.groups);
         }
         return {
             program,
@@ -278,6 +329,7 @@ export function prepareProgressData(
             scansBySession,
             specimensBySession,
             speciesBySession,
+            groupsBySession,
         };
     });
 
@@ -365,6 +417,7 @@ export function buildProgress(
                     programIds: [program.programId],
                     country: program.country,
                     name: districtName ?? UNKNOWN_DISTRICT,
+                    parentKey: parentKeyOf(site, program),
                     coverageByProgram: [],
                     scansByProgram: [],
                     sentinelSitesByProgram: [],
@@ -513,6 +566,7 @@ export function buildProgress(
             programIds: district.programIds.sort((a, b) => a - b),
             country: district.country,
             name: district.name,
+            parentKey: district.parentKey,
             uniqueScans: district.uniqueScans,
             uniqueSpecimens: district.uniqueSpecimens,
             species: speciesListOf(district.speciesCounts),

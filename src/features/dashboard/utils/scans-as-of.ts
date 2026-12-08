@@ -100,6 +100,30 @@ export function countriesStartedBy(
 }
 
 /**
+ * The keys of the Districts with any upload up to and including `month`, or
+ * in the whole period when null, and of the places above them: a Targeted
+ * place stays upcoming until then.
+ */
+export function districtsReportingBy(
+    districts: readonly ProgressDistrict[],
+    month: string | null,
+): ReadonlySet<string> {
+    return new Set(
+        districts
+            .filter(
+                district =>
+                    month === null ||
+                    district.reportingMonths.some(key => key <= month),
+            )
+            .flatMap(district =>
+                district.parentKey === null
+                    ? [district.key]
+                    : [district.key, district.parentKey],
+            ),
+    );
+}
+
+/**
  * The Districts with sentinel sites and locations up to and including
  * `month`, for the map's tags on the timeline; as they are when null.
  */

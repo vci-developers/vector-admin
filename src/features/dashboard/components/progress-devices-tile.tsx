@@ -18,6 +18,7 @@ import styles from './progress-view.module.css';
 export default function ProgressDevicesTile({
     devices,
     selectedProgramIds,
+    setupProgramIds,
     withTarget,
     programs,
     expanded,
@@ -26,6 +27,8 @@ export default function ProgressDevicesTile({
     devices: readonly ProgressProgramDevices[];
     /** The selected Area's Programs; null for every Program. */
     selectedProgramIds: readonly number[] | null;
+    /** Programs still being set up: listed last, out of the totals. */
+    setupProgramIds: readonly number[];
     withTarget: boolean;
     programs: readonly Program[];
     expanded: boolean;
@@ -35,12 +38,16 @@ export default function ProgressDevicesTile({
     const empty = (row: ProgressProgramDevices) =>
         deviceFigures([row], withTarget) === null;
     const inSelection = devicesInSelection(devices, selectedProgramIds);
+    const inSetup = (row: ProgressProgramDevices) =>
+        setupProgramIds.includes(row.programId);
+    const live = inSelection.filter(row => !inSetup(row));
     // Programs without devices this period stay listed, greyed out, last.
     const shown = [
-        ...inSelection.filter(row => !empty(row)),
-        ...inSelection.filter(empty),
+        ...live.filter(row => !empty(row)),
+        ...live.filter(empty),
+        ...inSelection.filter(inSetup),
     ];
-    const totals = deviceFigures(shown, withTarget);
+    const totals = deviceFigures(live, withTarget);
 
     const figure = (rows: readonly ProgressProgramDevices[]) => {
         const figures = deviceFigures(rows, withTarget);
@@ -113,6 +120,7 @@ export default function ProgressDevicesTile({
                     label="Devices by country"
                     tone="coverage"
                     muted={empty}
+                    inSetup={inSetup}
                     figure={figure}
                 />
             )}

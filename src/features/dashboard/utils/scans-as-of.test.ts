@@ -4,6 +4,7 @@ import { UNKNOWN_DISTRICT } from './build-progress';
 import {
     countriesStartedBy,
     districtsAsOf,
+    districtsReportingBy,
     scansAsOf,
     speciesAsOf,
     timelineFigures,
@@ -13,6 +14,7 @@ const district = {
     key: 'uganda:gulu',
     name: 'Gulu',
     country: 'Uganda',
+    parentKey: null,
     uniqueScans: 9,
     monthly: [
         { month: '2026-01', uniqueScans: 2 },
@@ -128,6 +130,32 @@ describe('timelineFigures', () => {
                 '2026-03',
             ),
         ).toMatchObject({ areas: 0, countries: 1 });
+    });
+});
+
+describe('districtsReportingBy', () => {
+    it('leaves out a District until its first upload', () => {
+        expect(districtsReportingBy([district], '2025-12')).toEqual(new Set());
+        expect(districtsReportingBy([district], '2026-01')).toEqual(
+            new Set([district.key]),
+        );
+    });
+
+    it('counts the place above a reporting area as reporting too', () => {
+        const subcounty = {
+            ...district,
+            key: 'kenya:east pokot',
+            parentKey: 'kenya:baringo',
+        };
+        expect(districtsReportingBy([subcounty], '2026-01')).toEqual(
+            new Set(['kenya:east pokot', 'kenya:baringo']),
+        );
+    });
+
+    it('takes every District in the whole period', () => {
+        expect(districtsReportingBy([district], null)).toEqual(
+            new Set([district.key]),
+        );
     });
 });
 

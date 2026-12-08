@@ -365,6 +365,13 @@ planning data outside VectorAdmin. _Avoid_: expected devices
 - "Active device" means **Active Device** here, not VectorVerify's cycle-based
   Device Activity.
 
+- The Stakeholder figures (dashboard and Excel export) differ from
+  VectorVerify's Specimen composition by design (decided 2026-12-08): a Session
+  counts in the month it was uploaded, in the Program's time zone, not by UTC
+  collection date; surveillance, data collection and practice Sessions count,
+  not surveillance only; specimens with no photo and the "Other" test sites are
+  left out. Don't align them to VectorVerify without asking.
+
 - What a Stakeholder's map must hide within their own Programs (exact GPS? Site
   and collector names?) is undecided. Until it is, they see what a Developer
   sees for those Programs.

@@ -2,10 +2,12 @@
 // map's selected-country outline: landlocked countries from OpenStreetMap,
 // coastal ones from Natural Earth (1:10m admin-0, land only). 1:50m is too
 // coarse: at country zoom its border visibly cuts across the District shapes.
+// Adds or replaces the named countries' outlines; the others are kept as they
+// are, each with the date it was fetched.
 // Usage: node scripts/fetch-country-outlines.mjs <Program Country>...
 //   e.g. node scripts/fetch-country-outlines.mjs Uganda Kenya Ghana
 // Natural Earth is public domain; OSM data © OpenStreetMap contributors, ODbL.
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { relationPolygons, round, simplify } from './geometry.mjs';
 
 const countries = process.argv.slice(2);
@@ -55,7 +57,16 @@ function naturalEarthOutline(country) {
     return type === 'Polygon' ? [coordinates] : coordinates;
 }
 
-const outlines = [];
+const target = new URL(
+    '../src/api/coverage/boundaries/countries.json',
+    import.meta.url,
+);
+const existing = JSON.parse(await readFile(target, 'utf8'));
+const today = new Date().toISOString().slice(0, 10);
+const outlines = existing.outlines.map(outline => ({
+    ...outline,
+    fetchedAt: outline.fetchedAt ?? existing.fetchedAt,
+}));
 for (const country of countries) {
     const polygons = OSM_ISO[country]
         ? await osmOutline(OSM_ISO[country])
@@ -66,21 +77,21 @@ for (const country of countries) {
         console.warn(`Skipped ${country}: no outline found`);
         continue;
     }
-    outlines.push({
+    const outline = {
         country,
         source: OSM_ISO[country] ? 'osm' : 'naturalEarth',
+        fetchedAt: today,
         geometry: {
             type: 'MultiPolygon',
             coordinates: polygons.map(rings =>
                 rings.map(ring => simplify(ring, TOLERANCE).map(round)),
             ),
         },
-    });
+    };
+    const index = outlines.findIndex(row => row.country === country);
+    if (index === -1) outlines.push(outline);
+    else outlines[index] = outline;
 }
-const target = new URL(
-    '../src/api/coverage/boundaries/countries.json',
-    import.meta.url,
-);
 await writeFile(
     target,
     JSON.stringify({
@@ -89,8 +100,12 @@ await writeFile(
             naturalEarth:
                 'Natural Earth 1:10m admin-0 countries (public domain)',
         },
-        fetchedAt: new Date().toISOString().slice(0, 10),
+        // The newest outline's date.
+        fetchedAt: outlines
+            .map(outline => outline.fetchedAt)
+            .toSorted()
+            .at(-1),
         outlines,
     }) + '\n',
 );
-console.log(`Wrote ${outlines.length} outlines to ${target.pathname}`);
+console.log(`Wrote ${countries.join(', ')} to ${target.pathname}`);

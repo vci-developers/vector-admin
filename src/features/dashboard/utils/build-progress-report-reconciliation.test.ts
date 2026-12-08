@@ -7,7 +7,7 @@ import type {
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { buildProgress, type ProgressProgramData } from './build-progress';
-import { buildProgressDeviceMetrics } from './build-progress-device-metrics';
+import { buildSpecimenBreakdown } from './build-specimen-breakdown';
 import { buildProgressReport } from './build-progress-report';
 
 const JULY = Date.UTC(2026, 6, 15, 12);
@@ -132,13 +132,14 @@ const data: ProgressProgramData[] = [
     }),
 ];
 
-function table(
+/** The rows under the first header row starting with `header`, to a blank. */
+function rowsUnder(
     sheet: ExcelJS.Worksheet,
-    heading: string,
+    header: string,
 ): ExcelJS.CellValue[][] {
     let start = 0;
     sheet.eachRow(row => {
-        if (row.getCell(1).value === heading) start = row.number + 2;
+        if (!start && row.getCell(1).value === header) start = row.number + 1;
     });
     const rows: ExcelJS.CellValue[][] = [];
     for (let index = start; start > 0 && index <= sheet.rowCount; index++) {
@@ -152,14 +153,6 @@ function table(
         );
     }
     return rows;
-}
-
-function summaryValue(sheet: ExcelJS.Worksheet, label: string) {
-    let value: ExcelJS.CellValue = null;
-    sheet.eachRow(row => {
-        if (row.getCell(1).value === label) value = row.getCell(2).value;
-    });
-    return value;
 }
 
 describe('downloaded progress workbook reconciliation', () => {
@@ -186,128 +179,65 @@ describe('downloaded progress workbook reconciliation', () => {
                 programs: data.map(row => row.program),
                 selectedProgramIds: [1, 2, 3, 4, 6],
                 failedProgramIds: [],
+                setupProgramIds: [],
             };
-            const metrics = buildProgressDeviceMetrics(data, {
-                from: progress.from,
-                to: progress.to,
-            });
             const workbook = new ExcelJS.Workbook();
             await workbook.xlsx.load(
                 await buildProgressReport(
                     progress,
-                    null,
+                    buildSpecimenBreakdown(data, {
+                        from: progress.from,
+                        to: progress.to,
+                    }),
                     GENERATED_AT,
-                    metrics,
                 ).xlsx.writeBuffer(),
             );
-            const actuals = workbook.getWorksheet('Monthly actuals')!;
-
-            expect(summaryValue(actuals, 'Scans')).toBe(expectedScans);
-            expect(summaryValue(actuals, 'Scans')).toBe(progress.uniqueScans);
-            expect(summaryValue(actuals, 'Active reporting locations')).toBe(6);
-            expect(summaryValue(actuals, 'Active reporting coverage')).toBe(
-                '4 households · 1 municipality · 1 health district',
-            );
-            const programTotals = table(
-                actuals,
-                'Program totals · selected reporting period',
-            );
-            expect(programTotals).toEqual([
-                ['Uganda', 'Uganda reporting', ugandaScans, 2, 'households'],
-                ['Colombia', 'Colombia reporting', 3, 1, 'municipalities'],
-                ['Ghana', 'Ghana reporting', 2, 1, 'households'],
-                ['Kenya', 'Kenya reporting', 0, 1, 'households'],
-                ['Cameroon', 'Cameroon reporting', 1, 1, 'health districts'],
+            expect(workbook.worksheets.map(sheet => sheet.name)).toEqual([
+                'Summary',
+                'Monthly scans',
+                'Areas',
+                'Species',
             ]);
-            expect(
-                programTotals.reduce((sum, row) => sum + Number(row[2]), 0),
-            ).toBe(expectedScans);
-            expect(
-                programTotals.reduce((sum, row) => sum + Number(row[3]), 0),
-            ).toBe(6);
 
-            const monthlyHeader = actuals
-                .getRows(1, actuals.rowCount)!
-                .find(
-                    row =>
-                        row.getCell(2).value ===
-                        'Scans · all selected programs',
-                )!;
-            expect(
-                progress.monthly.map(
-                    (row, index) =>
-                        actuals
-                            .getRow(monthlyHeader.number + 1 + index)
-                            .getCell(2).value,
-                ),
-            ).toEqual(from ? [5, 5] : [1, 5, 5]);
-            const districtTotals = table(
-                actuals,
-                'District totals · selected reporting period',
+            const byCountry = rowsUnder(
+                workbook.getWorksheet('Summary')!,
+                'Country',
             );
-            expect(
-                districtTotals.reduce((sum, row) => sum + Number(row[3]), 0),
-            ).toBe(expectedScans);
-            expect(districtTotals.filter(row => row[0] === 'Cameroon')).toEqual(
-                [
-                    [
-                        'Cameroon',
-                        'Cameroon reporting',
-                        'Garoua',
-                        1,
-                        '1 health district',
-                        new Date(SEPTEMBER).toISOString(),
-                    ],
-                ],
-            );
-            const districtMonths = table(actuals, 'Monthly district actuals');
-            expect(
-                districtMonths.reduce((sum, row) => sum + Number(row[4]), 0),
-            ).toBe(expectedScans);
-            expect(districtTotals.some(row => row[2] === 'Other')).toBe(false);
+            expect(byCountry.map(row => row.slice(0, 2))).toEqual([
+                ['Cameroon', 1],
+                ['Colombia', 3],
+                ['Ghana', 2],
+                ['Kenya', 0],
+                ['Uganda', ugandaScans],
+                ['Total', expectedScans],
+            ]);
+            expect(byCountry.at(-1)?.[1]).toBe(progress.uniqueScans);
 
-            const internal = workbook.getWorksheet('Internal metrics')!;
-            const internalHeader = internal
-                .getRows(1, internal.rowCount)!
-                .find(row => row.getCell(4).value === 'Scans')!;
-            const internalScans = internal
-                .getRows(
-                    internalHeader.number + 1,
-                    internal.rowCount - internalHeader.number,
-                )!
-                .reduce((sum, row) => sum + Number(row.getCell(4).value), 0);
-            expect(internalScans).toBe(expectedScans);
-            for (const month of progress.monthly) {
-                expect(
-                    districtMonths
-                        .filter(row => row[0] === month.month)
-                        .reduce((sum, row) => sum + Number(row[4]), 0),
-                ).toBe(month.uniqueScans);
-                expect(
-                    internal
-                        .getRows(
-                            internalHeader.number + 1,
-                            internal.rowCount - internalHeader.number,
-                        )!
-                        .filter(row => row.getCell(1).value === month.month)
-                        .reduce(
-                            (sum, row) => sum + Number(row.getCell(4).value),
-                            0,
-                        ),
-                ).toBe(month.uniqueScans);
-            }
-            const incomplete = internal
-                .getRows(
-                    internalHeader.number + 1,
-                    internal.rowCount - internalHeader.number,
-                )!
-                .find(
-                    row =>
-                        row.getCell(2).value === 'Kenya' &&
-                        row.getCell(1).value === '2026-08',
-                )!;
-            expect(incomplete.getCell(4).value).toBe(0);
-            expect(incomplete.getCell(6).value).toBeNull();
+            const monthly = rowsUnder(
+                workbook.getWorksheet('Monthly scans')!,
+                'Month',
+            );
+            expect(monthly.slice(0, -1).map(row => row.at(-1))).toEqual(
+                progress.monthly.map(month => month.uniqueScans),
+            );
+            expect(monthly.at(-1)?.at(-1)).toBe(expectedScans);
+
+            const areas = rowsUnder(workbook.getWorksheet('Areas')!, 'Country');
+            expect(areas.reduce((sum, row) => sum + Number(row[6]), 0)).toBe(
+                expectedScans,
+            );
+            expect(areas.some(row => row[1] === 'Other')).toBe(false);
+            expect(areas.find(row => row[0] === 'Cameroon')).toEqual([
+                'Cameroon',
+                'Garoua',
+                'Health district',
+                'Aug 2026',
+                '15 Sept 2026',
+                2,
+                1,
+                1,
+                2,
+            ]);
         },
     );
 });

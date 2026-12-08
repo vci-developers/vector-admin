@@ -120,7 +120,14 @@ describe('loadProgressSnapshot', () => {
                 sessionId: 1,
                 specimenCount: 105,
                 imageCount: 210,
-                groups: [{ species: 'Anopheles', count: 105 }],
+                groups: [
+                    {
+                        species: 'Anopheles',
+                        sex: 'F',
+                        abdomenStatus: null,
+                        count: 105,
+                    },
+                ],
             },
         ]);
         const sessionOffsets = fetchMock.mock.calls

@@ -13,6 +13,7 @@ import {
 import {
     buildProgress,
     progressDistrictName,
+    progressParentName,
     type ProgressProgramData,
 } from './build-progress';
 
@@ -496,6 +497,41 @@ describe('buildProgress', () => {
         expect(data.monthly.map(row => row.uniqueScans)).toEqual([0, 0, 0]);
         expect(data.districts[0].reportingLocations).toBe(1);
         expect(data.districts[0].scansByProgram).toEqual(data.scansByProgram);
+    });
+
+    it('uses a Subcounty, or else its County, as the area when the site has no District', () => {
+        const kenyan: Site = {
+            siteId: 1,
+            name: null,
+            locationHierarchy: {
+                County: 'Turkana',
+                Subcounty: 'Turkana Central',
+                Sublocation: 'Kanamkemer',
+            },
+        };
+        expect(progressDistrictName(kenyan)).toBe('Turkana Central');
+        expect(progressParentName(kenyan)).toBe('Turkana');
+        expect(progressDistrictName(kenyan, 'household')).toBe(
+            'Turkana Central',
+        );
+        expect(
+            progressDistrictName({
+                ...kenyan,
+                locationHierarchy: { County: 'Baringo' },
+            }),
+        ).toBe('Baringo');
+        expect(
+            progressParentName({
+                ...kenyan,
+                locationHierarchy: { County: 'Baringo' },
+            }),
+        ).toBeNull();
+        expect(
+            progressDistrictName({
+                ...kenyan,
+                locationHierarchy: { Subcounty: 'Turkana Central' },
+            }),
+        ).toBeNull();
     });
 
     it('uses an explicit District below a Region and never labels a Region as a district', () => {

@@ -9,13 +9,20 @@ const row = {
 };
 
 describe('progressSessionCountsSchema', () => {
-    it('keeps the counts and each group species, discarding sex and abdomen', () => {
+    it('keeps the counts and each group species, sex and abdomen status', () => {
         expect(progressSessionCountsSchema.parse({ sessions: [row] })).toEqual([
             {
                 sessionId: 9,
                 specimenCount: 2,
                 imageCount: 3,
-                groups: [{ species: 'Anopheles', count: 2 }],
+                groups: [
+                    {
+                        species: 'Anopheles',
+                        sex: 'F',
+                        abdomenStatus: null,
+                        count: 2,
+                    },
+                ],
             },
         ]);
     });

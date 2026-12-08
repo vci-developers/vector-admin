@@ -1,6 +1,6 @@
 {
     "schemaVersion": 1,
-    "scope": "Curated polygons for the 18 reporting areas registered in the approved 2026-10-10 metadata. Additional names retain unshaded point fallback; this registry is not reporting activity or targets.",
+    "scope": "Curated polygons for the 31 reporting areas registered in the approved metadata (Kenya's sub-counties and Burundi's health districts added 2026-12-08). Additional names retain unshaded point fallback; this registry is not reporting activity or targets.",
     "retrievedDate": "2026-10-10",
     "modification": "Original coordinates are retained in the source extract. Build script converts Polygon containers to MultiPolygon and simplifies display rings with a maximum 0.003 degree error, preserving rings and polygons.",
     "sources": [
@@ -31,21 +31,33 @@
         },
         {
             "country": "Kenya",
-            "boundaryLevel": "ADM1",
-            "boundaryLabel": "County",
-            "provider": "RCMRD GeoPortal / Africa GeoPortal via geoBoundaries",
+            "boundaryLevel": "ADM2",
+            "boundaryLabel": "Sub-county",
+            "provider": "IEBC / OCHA ROSEA via geoBoundaries",
             "yearRepresented": "2020",
             "version": "geoBoundaries commit 9469f09",
-            "sourceUrl": "https://www.geoboundaries.org/api/current/gbOpen/KEN/ADM1/",
-            "downloadUrl": "https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/9469f09/releaseData/gbOpen/KEN/ADM1/geoBoundaries-KEN-ADM1.geojson",
-            "originalSha256": "a3e073594494eb740e42fadec63acda982f6a745bb64ee4aa152453ccc46f94e",
-            "originalBytes": 7956137,
-            "sourceFeatureCount": 47,
-            "includedFeatureCount": 1,
-            "license": "Public Domain",
-            "licenseUrl": "https://www.geoboundaries.org/api/current/gbOpen/KEN/ADM1/",
-            "attribution": "geoBoundaries / RCMRD GeoPortal / Africa GeoPortal via geoBoundaries (Public Domain); boundaries simplified for display",
-            "aliases": []
+            "sourceUrl": "https://www.geoboundaries.org/api/current/gbOpen/KEN/ADM2/",
+            "downloadUrl": "https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/9469f09/releaseData/gbOpen/KEN/ADM2/geoBoundaries-KEN-ADM2.geojson",
+            "originalSha256": "af9fd77ad3df64f3efbbea350b8664e5191cb5381cf7eea247507ac2c906bc24",
+            "originalBytes": 10884536,
+            "sourceFeatureCount": 290,
+            "includedFeatureCount": 7,
+            "license": "CC BY 3.0 IGO",
+            "licenseUrl": "https://creativecommons.org/licenses/by/3.0/igo/",
+            "attribution": "geoBoundaries / IEBC / OCHA ROSEA via geoBoundaries (CC BY 3.0 IGO); boundaries simplified for display",
+            "aliases": [
+                {
+                    "sourceName": "Tiaty",
+                    "names": ["East Pokot"],
+                    "verificationUrl": "https://www.baringo.go.ke/",
+                    "note": "Tiaty constituency is East Pokot sub-county, as VectorCam's Baringo sites record it."
+                }
+            ],
+            "outlineReference": {
+                "name": "Turkana",
+                "boundaryLevel": "ADM1",
+                "note": "Turkana county (geoBoundaries KEN ADM1, commit 9469f09, Public Domain) shapes Kenya's northern outline only; it is not shaded."
+            }
         },
         {
             "country": "Colombia",
@@ -95,6 +107,31 @@
             "licenseUrl": "https://creativecommons.org/licenses/by/3.0/igo/",
             "attribution": "Cameroon Ministry of Health / UNAIDS, 2023 (CC BY 3.0 IGO); boundaries simplified for display",
             "aliases": []
+        },
+        {
+            "country": "Burundi",
+            "boundaryLevel": "Health District (UNAIDS level 2)",
+            "boundaryLabel": "Health District",
+            "provider": "Burundi National HIV estimates team / Ministry of Health / UNAIDS",
+            "yearRepresented": "2023",
+            "version": "2023-10-27 / 1232f38d-d696-4b7c-aa2a-3de25e6e3808",
+            "sourceUrl": "https://adr.unaids.org/dataset/burundi-geographic-health-boundaries",
+            "downloadUrl": "https://adr.unaids.org/geographic-data-package-3/5ae5e04e-8729-4de8-8e14-9fed33faed6d/resource/1232f38d-d696-4b7c-aa2a-3de25e6e3808/download/burundi-areas.geojson",
+            "originalSha256": "6f7aede77fb60ba896c0658c6182e1e9e8d9ef70f63dac0a73f80a2911d7c802",
+            "originalBytes": 89273,
+            "sourceFeatureCount": 49,
+            "includedFeatureCount": 7,
+            "license": "CC BY 3.0 IGO",
+            "licenseUrl": "https://creativecommons.org/licenses/by/3.0/igo/",
+            "attribution": "Burundi Ministry of Health / UNAIDS, 2023 (CC BY 3.0 IGO); boundaries simplified for display",
+            "aliases": [
+                {
+                    "sourceName": "Nyanza-Lac",
+                    "names": ["Nyanza"],
+                    "verificationUrl": "https://adr.unaids.org/dataset/burundi-geographic-health-boundaries",
+                    "note": "VectorCam's Burundi sites record the Nyanza-Lac health district as Nyanza (Burunga province, Nyanza commune). Gisagara (Buhumuza) is newer than this 2023 set and has no shape."
+                }
+            ]
         }
     ]
 }

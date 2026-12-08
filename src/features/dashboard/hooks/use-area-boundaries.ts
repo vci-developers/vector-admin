@@ -34,6 +34,10 @@ const LOADERS: Record<string, () => Promise<ProgressAreaBoundary[]>> = {
         import('@/features/dashboard/data/progress-areas-cameroon.json').then(
             ({ default: file }) => progressAreaBoundaries(file),
         ),
+    Burundi: () =>
+        import('@/features/dashboard/data/progress-areas-burundi.json').then(
+            ({ default: file }) => progressAreaBoundaries(file),
+        ),
 };
 
 const cache = new Map<string, ProgressAreaBoundary[]>();
