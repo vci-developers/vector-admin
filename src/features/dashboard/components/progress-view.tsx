@@ -1017,15 +1017,12 @@ export default function ProgressView() {
                                         onSelect={selectArea}
                                         selectedCountry={country}
                                         onCountrySelect={chooseCountry}
-                                        // A click outside steps back only while
-                                        // the map is narrowed; at the global
-                                        // view there's nothing to leave, so it
-                                        // never steps back into a country.
+                                        // A click outside a country zooms out
+                                        // to the global view, keeping filters;
+                                        // the Global view button resets them.
                                         onReturnToGlobal={
-                                            canReturn
-                                                ? back.view
-                                                    ? goBack
-                                                    : returnToGlobal
+                                            country !== null
+                                                ? () => chooseCountry(null)
                                                 : undefined
                                         }
                                         stephensiFocused={stephensiFocused}
