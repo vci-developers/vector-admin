@@ -1,5 +1,6 @@
 import localGeography from '@/features/dashboard/data/progress-geography.json';
 import ghanaAreas from '@/features/dashboard/data/progress-areas-ghana.json';
+import burundiAreas from '@/features/dashboard/data/progress-areas-burundi.json';
 import kenyaAreas from '@/features/dashboard/data/progress-areas-kenya.json';
 import colombiaAreas from '@/features/dashboard/data/progress-areas-colombia.json';
 import cameroonAreas from '@/features/dashboard/data/progress-areas-cameroon.json';
@@ -53,6 +54,7 @@ function district(
         name,
         programId: 7,
         programIds: [7],
+        parentKey: null,
         uniqueScans: 5,
         uniqueSpecimens: 0,
         species: [],
@@ -123,7 +125,7 @@ describe('matchProgressDistrictBoundaries', () => {
         ]);
     });
 
-    it('matches all eighteen recorded reporting areas to their actual public polygons at the reviewed country level', () => {
+    it('matches all thirty-one recorded reporting areas to their actual public polygons at the reviewed country level', () => {
         const names = [
             {
                 country: 'Ghana',
@@ -135,7 +137,19 @@ describe('matchProgressDistrictBoundaries', () => {
                     'Yendi Municipal',
                 ],
             },
-            { country: 'Kenya', programId: 4, names: ['Turkana'] },
+            {
+                country: 'Kenya',
+                programId: 4,
+                names: [
+                    'Turkana Central',
+                    'Turkana North',
+                    'Turkana West',
+                    'Turkana East',
+                    'Turkana South',
+                    'Loima',
+                    'East Pokot',
+                ],
+            },
             {
                 country: 'Colombia',
                 programId: 2,
@@ -161,11 +175,28 @@ describe('matchProgressDistrictBoundaries', () => {
                     'Dibombari',
                 ],
             },
+            {
+                country: 'Burundi',
+                programId: 9,
+                names: [
+                    'Kiremba',
+                    'Mabayi',
+                    'Mpanda',
+                    'Mutaho',
+                    'Nyanza',
+                    'Rutana',
+                    'Vumbi',
+                ],
+            },
         ];
         const boundaries = new Map(
-            [ghanaAreas, kenyaAreas, colombiaAreas, cameroonAreas].map(
-                areas => [areas.country, progressAreaBoundaries(areas)],
-            ),
+            [
+                ghanaAreas,
+                kenyaAreas,
+                colombiaAreas,
+                cameroonAreas,
+                burundiAreas,
+            ].map(areas => [areas.country, progressAreaBoundaries(areas)]),
         );
         const rows = names.flatMap(({ country, programId, names }) =>
             names.map(name =>
@@ -181,9 +212,9 @@ describe('matchProgressDistrictBoundaries', () => {
         const result = matchProgressDistrictBoundaries(rows, boundaries);
 
         expect(result.unmatched).toEqual([]);
-        expect(result.fills).toHaveLength(18);
+        expect(result.fills).toHaveLength(31);
         expect(result.fills.map(fill => fill.district)).toEqual(rows);
-        expect(kenyaAreas.level).toBe('ADM1');
+        expect(kenyaAreas.level).toBe('ADM2');
         expect(colombiaAreas.level).toBe('ADM1');
         expect(ghanaAreas.level).toBe('ADM2');
         expect(cameroonAreas.level).toBe('Health District (UNAIDS level 3)');

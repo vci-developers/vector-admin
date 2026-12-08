@@ -291,14 +291,14 @@ function northIsForwards(ring, from, to) {
     );
 }
 
+// Turkana county is kept beside the reporting areas, not among them: Kenya's
+// areas are sub-counties, and the county only shapes the country's outline.
 const turkanaRing = (() => {
-    const kenya = reportingAreas.reportingAreas.find(
-        areas => areas.country === 'Kenya',
+    const turkana = reportingAreas.outlineReferences?.find(
+        reference =>
+            reference.country === 'Kenya' && reference.name === 'Turkana',
     );
-    const turkana = kenya?.features.find(
-        feature => feature.properties.name === 'Turkana',
-    );
-    assert(turkana, 'Kenya reporting areas must include Turkana');
+    assert(turkana, 'The area source must keep Turkana for the outline');
     const { type, coordinates } = turkana.geometry;
     assert(type === 'MultiPolygon' && coordinates.length === 1);
     return coordinates[0][0].slice(0, -1);

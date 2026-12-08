@@ -166,6 +166,10 @@ const AREA_LOADERS: Record<string, () => Promise<ReportingAreaFile>> = {
         import('@/features/dashboard/data/progress-areas-cameroon.json').then(
             module => module.default,
         ),
+    Burundi: () =>
+        import('@/features/dashboard/data/progress-areas-burundi.json').then(
+            module => module.default,
+        ),
 };
 const AREA_CACHE = new Map<
     string,
