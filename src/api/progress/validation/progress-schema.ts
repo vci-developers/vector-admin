@@ -27,6 +27,7 @@ export const progressLocationCoverageSchema = z.object({
         'household',
         'community',
         'municipality',
+        'sublocation',
         'health-district',
         'collection-site',
     ]),

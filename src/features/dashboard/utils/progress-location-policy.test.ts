@@ -25,7 +25,7 @@ describe('progressLocationUnit', () => {
         [1, 'Uganda', 'household'],
         [2, 'Colombia', 'municipality'],
         [3, 'Ghana', 'household'],
-        [4, 'Kenya', 'household'],
+        [4, 'Kenya', 'sublocation'],
         [6, 'Cameroon', 'health-district'],
     ] as const)(
         'retains the reviewed unit for %s / %s, even without active sessions',
@@ -271,6 +271,81 @@ describe('progressLocationIdentity', () => {
                 ward('Ward B'),
             ),
         ).toBe(identity);
+    });
+
+    it('counts a Kenyan Sublocation once, with its Sentinel Sites, under its County', () => {
+        const kenya = program(4, 'Kenya');
+        const place = (fields: Record<string, string>) =>
+            site({
+                locationHierarchy: {
+                    County: 'Turkana',
+                    Subcounty: 'Turkana Central',
+                    ...fields,
+                },
+            });
+        const sublocation = progressLocationIdentity(
+            kenya,
+            'sublocation',
+            place({ Sublocation: 'Kanamkemer' }),
+        );
+        expect(sublocation).not.toBeNull();
+        expect(
+            progressLocationIdentity(
+                kenya,
+                'sublocation',
+                place({
+                    Sublocation: 'Kanamkemer',
+                    'Sentinel Site': 'Nakwamekwi',
+                }),
+            ),
+        ).toBe(sublocation);
+        expect(
+            progressLocationIdentity(
+                kenya,
+                'sublocation',
+                place({ Sublocation: 'Kalokol' }),
+            ),
+        ).not.toBe(sublocation);
+        expect(
+            progressLocationIdentity(kenya, 'sublocation', place({})),
+        ).toBeNull();
+    });
+});
+
+describe('household context beyond a District', () => {
+    const nigeria = program(10, 'Nigeria');
+    const house = (lga: string) =>
+        site({
+            locationHierarchy: {
+                State: 'Nasarawa',
+                'Local Government Area': lga,
+                Community: 'Gayam',
+                Household: 'House 1',
+            },
+        });
+
+    it('counts a household under a Local Government Area', () => {
+        expect(
+            progressLocationIdentity(nigeria, 'household', house('Lafia')),
+        ).not.toBeNull();
+    });
+
+    it('keeps same-named households in different areas apart', () => {
+        expect(
+            progressLocationIdentity(nigeria, 'household', house('Lafia')),
+        ).not.toBe(
+            progressLocationIdentity(nigeria, 'household', house('Keffi')),
+        );
+    });
+
+    it('still refuses a household with nothing above it', () => {
+        expect(
+            progressLocationIdentity(
+                nigeria,
+                'household',
+                site({ locationHierarchy: { Household: 'House 1' } }),
+            ),
+        ).toBeNull();
     });
 });
 

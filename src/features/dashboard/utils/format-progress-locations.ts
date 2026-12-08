@@ -7,6 +7,7 @@ const labels: Record<ProgressLocationCoverage['unit'], [string, string]> = {
     household: ['household', 'households'],
     municipality: ['municipality', 'municipalities'],
     community: ['community', 'communities'],
+    sublocation: ['sublocation', 'sublocations'],
     'health-district': ['health district', 'health districts'],
     'collection-site': ['collection site', 'collection sites'],
 };

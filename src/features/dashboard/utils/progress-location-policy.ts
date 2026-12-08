@@ -35,6 +35,7 @@ const rank: Record<string, number> = {
     district: 2,
     'health-district': 2,
     subcounty: 3,
+    sublocation: 4,
     'health-centre': 3.5,
     parish: 4,
     community: 5,
@@ -81,7 +82,9 @@ const reviewedPolicies = new Map<
     [1, { country: 'uganda', unit: 'household' }],
     [2, { country: 'colombia', unit: 'municipality' }],
     [3, { country: 'ghana', unit: 'household' }],
-    [4, { country: 'kenya', unit: 'household' }],
+    // Kenya's active Sites stop at Sublocation (some add a Sentinel Site);
+    // only its retired Turkana South Sites record households (2026-12-08).
+    [4, { country: 'kenya', unit: 'sublocation' }],
     [6, { country: 'cameroon', unit: 'health-district' }],
 ]);
 
@@ -177,12 +180,14 @@ export function progressLocationIdentity(
             );
     }
     if (!identity.has(unit)) return null;
-    // Household/community names alone are not globally unique. Retain their
-    // district context; a Health District itself provides that context.
+    // Household/community names alone are not globally unique, so they need a
+    // place above them: a District, County, Local Government Area or the like.
+    // A Health District is itself that context.
     if (
         unit !== 'health-district' &&
-        !identity.has('district') &&
-        !identity.has('health-district')
+        ![...identity.keys()].some(
+            level => level !== unit && level !== 'country',
+        )
     )
         return null;
     const path = [...identity]
